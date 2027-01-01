@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyCast - Global Weather</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+font-family:Arial,sans-serif;
+background:linear-gradient(135deg,#071b3b,#164b83,#3789b8);
+color:white;min-height:100vh;padding:20px;
+}
+header{text-align:center;padding:25px 10px}
+header h1{font-size:36px;letter-spacing:1px}
+header p{margin-top:10px;color:#d5eaff}
+.search{
+display:flex;gap:10px;max-width:600px;margin:20px auto;
+}
+input{
+flex:1;min-width:0;padding:15px;border:0;
+border-radius:12px;font-size:16px;outline:none;
+}
+button{
+border:0;border-radius:12px;padding:14px 20px;
+background:#56c8ff;color:#06274b;font-weight:bold;
+cursor:pointer;
+}
+button:hover{background:#a3e4ff}
+.container{max-width:850px;margin:auto}
+.card{
+background:rgba(255,255,255,.13);
+backdrop-filter:blur(12px);
+border:1px solid rgba(255,255,255,.2);
+border-radius:20px;padding:25px;margin:18px 0;
+text-align:center;
+}
+.temp{font-size:65px;font-weight:bold;margin:15px}
+.city{font-size:25px}
+.condition{font-size:19px;color:#d5eaff}
+.details{
+display:grid;grid-template-columns:repeat(2,1fr);
+gap:12px;margin-top:20px;
+}
+.detail{
+background:rgba(255,255,255,.12);
+padding:18px;border-radius:14px;
+}
+.detail p{margin-top:8px;font-size:19px;font-weight:bold}
+.forecast{
+display:grid;grid-template-columns:repeat(3,1fr);
+gap:10px;margin-top:15px;
+}
+.forecast div{
+background:rgba(255,255,255,.12);
+padding:15px;border-radius:12px;
+}
+h2{margin-bottom:15px}
+footer{text-align:center;padding:25px;color:#c9e5ff}
+#message{margin:15px;text-align:center}
+@media(max-width:500px){
+header h1{font-size:29px}
+.search{flex-direction:column}
+.details{grid-template-columns:1fr 1fr}
+.forecast{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>🌍 SkyCast</h1>
+<p>Smart Global Weather Forecasting System</p>
+</header>
+
+<div class="container">
+<div class="search">
+<input id="cityInput" type="text"
+placeholder="Enter any city in the world...">
+<button onclick="getWeather()">Search</button>
+</div>
+
+<div id="message">Search for a city to explore its weather.</div>
+
+<section class="card">
+<div class="city" id="city">Global Weather</div>
+<div class="temp" id="temp">--°C</div>
+<div class="condition" id="condition">🌤️ Waiting for search</div>
+<div class="details">
+<div class="detail">💧 Humidity<p id="humidity">--%</p></div>
+<div class="detail">💨 Wind Speed<p id="wind">-- km/h</p></div>
+<div class="detail">🌡️ Feels Like<p id="feels">--°C</p></div>
+<div class="detail">☀️ UV Index<p id="uv">--</p></div>
+</div>
+</section>
+
+<section class="card">
+<h2>📅 7 Day Weather Forecast</h2>
+<div class="forecast" id="forecast">
+<div>Forecast will appear here</div>
+</div>
+</section>
+
+<section class="card">
+<h2>🌐 About SkyCast</h2>
+<p>SkyCast is a smart global weather platform
+that helps users explore current weather conditions
+and upcoming forecasts around the world.</p>
+</section>
+</div>
+
+<footer>© 2027 SkyCast | Smart Weather Experience</footer>
+
+<script>
+async function getWeather(){
+const cityName=document.getElementById("cityInput").value.trim();
+const msg=document.getElementById("message");
+
+if(!cityName){
+msg.textContent="Please enter a city name.";
+return;
+}
+msg.textContent="Loading weather data...";
+
+try{
+const geo=await fetch(
+"https://geocoding-api.open-meteo.com/v1/search?name="+
+encodeURIComponent(cityName)+"&count=1&language=en&format=json"
+);
+const geoData=await geo.json();
+
+if(!geoData.results || !geoData.results.length){
+throw new Error("City not found. Try another city.");
+}
+
+const place=geoData.results[0];
+const url="https://api.open-meteo.com/v1/forecast?latitude="+
+place.latitude+"&longitude="+place.longitude+
+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"+
+"&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max"+
+"&timezone=auto&forecast_days=7";
+
+const response=await fetch(url);
+const data=await response.json();
+const current=data.current;
+
+document.getElementById("city").textContent=
+place.name+", "+(place.country||"");
+document.getElementById("temp").textContent=
+Math.round(current.temperature_2m)+"°C";
+document.getElementById("humidity").textContent=
+current.relative_humidity_2m+"%";
+document.getElementById("wind").textContent=
+current.wind_speed_10m+" km/h";
+document.getElementById("feels").textContent=
+Math.round(current.apparent_temperature)+"°C";
+document.getElementById("uv").textContent=
+data.daily.uv_index_max[0];
+document.getElementById("condition").textContent=
+weatherText(current.weather_code);
+
+const forecast=document.getElementById("forecast");
+forecast.innerHTML="";
+data.daily.time.forEach((day,i)=>{
+const date=new Date(day+"T12:00:00");
+const label=date.toLocaleDateString("en-US",{weekday:"short"});
+forecast.innerHTML+=`
+<div>
+<strong>${label}</strong>
+<p style="font-size:25px;margin:10px">${weatherIcon(data.daily.weather_code[i])}</p>
+<p>${Math.round(data.daily.temperature_2m_max[i])}° / ${Math.round(data.daily.temperature_2m_min[i])}°</p>
+</div>`;
+});
+msg.textContent="Weather successfully updated!";
+}catch(error){
+msg.textContent=error.message || "Unable to load weather.";
+}
+}
+
+function weatherText(code){
+if(code===0)return "☀️ Clear Sky";
+if(code<=2)return "🌤️ Partly Cloudy";
+if(code===3)return "☁️ Cloudy";
+if(code<=48)return "🌫️ Foggy";
+if(code<=67)return "🌧️ Rainy";
+if(code<=77)return "❄️ Snowy";
+if(code<=82)return "🌦️ Rain Showers";
+if(code<=86)return "🌨️ Snow Showers";
+return "⛈️ Thunderstorm";
+}
+
+function weatherIcon(code){
+if(code===0)return "☀️";
+if(code<=3)return "🌤️";
+if(code<=48)return "🌫️";
+if(code<=67)return "🌧️";
+if(code<=77)return "❄️";
+if(code<=82)return "🌦️";
+if(code<=86)return "🌨️";
+return "⛈️";
+}
+
+document.getElementById("cityInput").addEventListener("keydown",e=>{
+if(e.key==="Enter")getWeather();
+});
+</script>
+</body>
+</html>
